@@ -1,3 +1,504 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>阿力香雞排 崑山店 - 線上點餐</title>
+  
+  <!-- 💡 引入 LINE LIFF SDK -->
+  <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Microsoft JhengHei", sans-serif; }
+    body { background-color: #f8f9fa; margin: 0; padding: 15px; padding-bottom: 120px; }
+    
+    .header { text-align: center; background: #e67e22; color: white; padding: 15px; border-radius: 10px; margin-bottom: 15px; }
+    .header h1 { margin: 0; font-size: 22px; }
+    
+    .announcement-banner { background-color: #dc3545; color: white; padding: 12px 15px; text-align: center; font-weight: bold; font-size: 14px; border-radius: 8px; margin-bottom: 12px; display: none; }
+
+    .tab-container { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 15px; border-bottom: 2px solid #e0e0e0; -webkit-overflow-scrolling: touch; }
+    .tab-btn { padding: 8px 18px; background: #ffffff; border: 1px solid #ccc; border-radius: 20px; font-size: 15px; font-weight: bold; color: #555; white-space: nowrap; cursor: pointer; transition: 0.2s; }
+    .tab-btn.active { background: #e67e22; color: white; border-color: #e67e22; }
+
+    .menu-section { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 20px; }
+    .menu-card { background: white; border: 1px solid #e0e0e0; border-radius: 10px; padding: 18px 10px; text-align: center; cursor: pointer; position: relative; user-select: none; box-shadow: 0 2px 5px rgba(0,0,0,0.03); }
+    .menu-card:active { background-color: #ffe6d5; }
+    .menu-card.disabled { background-color: #f0f0f0; border-color: #ddd; opacity: 0.6; cursor: not-allowed; }
+    .menu-title { font-size: 18px; font-weight: bold; color: #222; }
+    .menu-price { font-size: 16px; color: #e67e22; font-weight: bold; margin-top: 6px; }
+    .sold-out-text { font-size: 14px; color: #dc3545; font-weight: bold; margin-top: 6px; }
+    
+    .badge { position: absolute; top: -6px; right: -6px; background: #e67e22; color: white; border-radius: 50%; width: 24px; height: 24px; font-size: 13px; font-weight: bold; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 4px rgba(0,0,0,0.2); }
+
+    .cart-summary { background: white; padding: 15px; border-radius: 10px; margin-bottom: 15px; box-shadow: 0 2px 5px rgba(0,0,0,0.03); }
+    .cart-summary h3 { margin: 0 0 10px 0; font-size: 18px; border-bottom: 1px solid #eee; padding-bottom: 8px; color: #333; display: flex; justify-content: space-between; align-items: center; }
+    
+    .cart-item-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px dashed #f0f0f0; }
+    .cart-item-detail { color: #666; font-size: 15px; margin-top: 3px; }
+    
+    .cart-controls { display: flex; align-items: center; gap: 6px; }
+    .cart-btn-qty { background: #e67e22; color: white; border: none; border-radius: 4px; width: 30px; height: 30px; font-size: 18px; font-weight: bold; cursor: pointer; }
+    .cart-btn-del { background: #dc3545; color: white; border: none; border-radius: 4px; width: 30px; height: 30px; font-size: 14px; cursor: pointer; margin-left: 4px; }
+
+    .form-group { background: white; padding: 18px 15px; border-radius: 10px; margin-bottom: 15px; box-shadow: 0 2px 5px rgba(0,0,0,0.03); }
+    .form-group label { display: block; font-weight: bold; margin-bottom: 8px; color: #222; font-size: 16px; }
+    .form-control { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 15px; margin-bottom: 15px; color: #333; background: #fafafa; }
+    
+    .radio-group { display: flex; gap: 8px; flex-wrap: wrap; }
+    .radio-label { flex: 1; min-width: 60px; text-align: center; border: 1px solid #ccc; padding: 8px 4px; border-radius: 6px; cursor: pointer; font-size: 14px; background: #fafafa; }
+    .radio-group input { display: none; }
+    .radio-group input:checked + .radio-label { background: #e67e22; color: white; border-color: #e67e22; font-weight: bold; }
+
+    .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); display: none; justify-content: center; align-items: center; z-index: 2000; }
+    .modal-content { background: white; padding: 20px; border-radius: 12px; width: 90%; max-width: 400px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); }
+    .modal-title { font-size: 18px; font-weight: bold; margin-bottom: 15px; text-align: center; }
+    .modal-actions { display: flex; gap: 10px; margin-top: 20px; }
+    .modal-btn { flex: 1; padding: 10px; border: none; border-radius: 6px; font-size: 16px; font-weight: bold; cursor: pointer; }
+    .btn-cancel { background: #6c757d; color: white; }
+    .btn-confirm { background: #e67e22; color: white; }
+
+    .bottom-bar { position: fixed; bottom: 0; left: 0; right: 0; background: white; padding: 12px 20px; box-shadow: 0 -2px 10px rgba(0,0,0,0.1); display: flex; justify-content: space-between; align-items: center; z-index: 1000; }
+    .total-price { font-size: 20px; font-weight: bold; color: #e67e22; }
+    .submit-btn { background: #28a745; color: white; border: none; padding: 12px 22px; font-size: 16px; font-weight: bold; border-radius: 6px; cursor: pointer; }
+    .submit-btn:disabled { background: #6c757d; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🍗 阿力香雞排 - 崑山店</h1>
+</div>
+
+<div id="announcement-banner" class="announcement-banner"></div>
+
+<div class="tab-container" id="tab-container">
+  <div class="tab-btn active">菜單讀取中...</div>
+</div>
+
+<div class="menu-section" id="menu-container"></div>
+
+<div class="cart-summary" id="cart-summary-box" style="display: none;">
+  <h3>🛒 已選餐點明細 <button style="font-size: 13px; background: none; border: none; color: #dc3545; cursor: pointer;" onclick="clearCart()">清空購物車</button></h3>
+  <div id="cart-items-list"></div>
+</div>
+
+<div class="form-group">
+  <label>👤 訂購人姓名：</label>
+  <input type="text" id="cust-name" class="form-control" placeholder="請輸入您的稱呼" />
+
+  <label>📞 聯絡電話：</label>
+  <input type="tel" id="cust-phone" class="form-control" placeholder="請輸入手機號碼 (如: 0912345678)" />
+</div>
+
+<div class="form-group">
+  <label>🌶️ 整包主要調味：</label>
+  <div class="radio-group">
+    <input type="radio" name="spice" id="sp1" value="胡椒" checked><label for="sp1" class="radio-label">胡椒</label>
+    <input type="radio" name="spice" id="sp2" value="都不加"><label for="sp2" class="radio-label">都不加</label>
+    <input type="radio" name="spice" id="sp3" value="微辣"><label for="sp3" class="radio-label">微辣</label>
+    <input type="radio" name="spice" id="sp4" value="小辣"><label for="sp4" class="radio-label">小辣</label>
+    <input type="radio" name="spice" id="sp5" value="中辣"><label for="sp5" class="radio-label">中辣</label>
+    <input type="radio" name="spice" id="sp6" value="大辣"><label for="sp6" class="radio-label">大辣</label>
+  </div>
+
+  <label style="margin-top:15px;">📝 訂單備註：</label>
+  <input type="text" id="cust-remark" class="form-control" placeholder="例：有特殊需求請在此註明..." />
+</div>
+
+<div class="bottom-bar">
+  <div class="total-price">總計：$<span id="total-val">0</span></div>
+  <button id="submit-btn" class="submit-btn" onclick="submitOrder()">確認送出訂單</button>
+</div>
+
+<div class="modal-overlay" id="custom-modal">
+  <div class="modal-content">
+    <div class="modal-title" id="modal-item-name">品項名稱</div>
+    <div id="modal-options-container"></div>
+    <div class="modal-actions">
+      <button class="modal-btn btn-cancel" onclick="closeModal()">取消</button>
+      <button class="modal-btn btn-confirm" onclick="confirmCustomItem()">加到購物車</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const GAS_URL = "https://script.google.com/macros/s/AKfycbzMymZbWTF0FlAQKB2FtLQ5SNnG7-4dRlEklVnMN-pZ4wNzXUYaUJAXOknoWtccrk5Ebg/exec";
+  const MY_LIFF_ID = "2011276802-mdrsLFND";
+
+  let cart = [];
+  let rawMenuData = [];
+  let currentCategory = "全部";
+  let isOpenState = true;
+  let tempSelectedItem = null;
+  let lineUserId = "";
+
+  async function initLiff() {
+    const urlParams = new URLSearchParams(window.location.search);
+    lineUserId = urlParams.get('userId') || urlParams.get('lineId') || '';
+
+    try {
+      if (typeof liff !== "undefined" && MY_LIFF_ID) {
+        await liff.init({ liffId: MY_LIFF_ID });
+        
+        if (!liff.isLoggedIn()) {
+          if (liff.isInClient()) {
+            liff.login();
+            return;
+          }
+        } else {
+          const profile = await liff.getProfile();
+          if (profile && profile.userId) {
+            lineUserId = profile.userId;
+          }
+
+          const nameInput = document.getElementById("cust-name");
+          if (nameInput && !nameInput.value && profile.displayName) {
+            nameInput.value = profile.displayName;
+          }
+        }
+      }
+    } catch (err) {
+      console.warn("LIFF 初始化備援模式:", err);
+    }
+    
+    console.log("當前綁定 LINE UserId:", lineUserId);
+  }
+
+  async function initData() {
+    try {
+      const res = await fetch(`${GAS_URL}?action=getMenu`);
+      const data = await res.json();
+      
+      isOpenState = data.isOpen;
+      updateStatusUI(isOpenState, data.announcement);
+
+      if (data.menu && data.menu.length > 0) {
+        rawMenuData = data.menu;
+        renderTabsAndMenu();
+      } else {
+        document.getElementById("menu-container").innerHTML = "<div style='grid-column:1/-1;text-align:center;'>尚未取得菜單資料。</div>";
+      }
+    } catch (err) {
+      console.error("載入失敗:", err);
+    }
+  }
+
+  function renderTabsAndMenu() {
+    const categories = ["全部", ...new Set(rawMenuData.map(item => item.category))];
+    const tabContainer = document.getElementById("tab-container");
+    tabContainer.innerHTML = "";
+
+    categories.forEach(cat => {
+      const btn = document.createElement("button");
+      btn.className = `tab-btn ${cat === currentCategory ? 'active' : ''}`;
+      btn.innerText = cat;
+      btn.onclick = () => {
+        currentCategory = cat;
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        renderMenuCards();
+      };
+      tabContainer.appendChild(btn);
+    });
+
+    renderMenuCards();
+  }
+
+  function renderMenuCards() {
+    const container = document.getElementById("menu-container");
+    container.innerHTML = "";
+
+    const filteredItems = (currentCategory === "全部") 
+      ? rawMenuData 
+      : rawMenuData.filter(item => item.category === currentCategory);
+
+    filteredItems.forEach(item => {
+      const totalQty = cart.filter(c => c.name === item.name).reduce((sum, c) => sum + c.qty, 0);
+      const card = document.createElement("div");
+
+      const isItemAvailable = (item.status === "有貨") && isOpenState;
+
+      if (isItemAvailable) {
+        card.className = `menu-card ${totalQty > 0 ? 'active' : ''}`;
+        card.onclick = () => handleItemClick(item);
+        card.innerHTML = `
+          <div class="menu-title">${item.name}</div>
+          <div class="menu-price">$${item.price}</div>
+          <div class="badge" style="display:${totalQty > 0 ? 'flex' : 'none'};">${totalQty}</div>
+        `;
+      } else {
+        card.className = "menu-card disabled";
+        card.innerHTML = `
+          <div class="menu-title">${item.name}</div>
+          <div class="sold-out-text">${item.status === '售完' ? '已售完' : '暫不接單'}</div>
+        `;
+      }
+      container.appendChild(card);
+    });
+  }
+
+  function handleItemClick(item) {
+    const isChicken = item.name.includes("雞排");
+    const isTriangleBone = item.name.includes("三角骨");
+    const isFries = item.name.includes("薯條") || item.name.includes("甘梅薯條") || item.name.includes("地瓜");
+
+    if (isChicken || isTriangleBone || isFries) {
+      tempSelectedItem = item;
+      showCustomModal(item, isChicken, isTriangleBone, isFries);
+    } else {
+      addToCart(item.name, item.price, "");
+    }
+  }
+
+  function showCustomModal(item, isChicken, isTriangleBone, isFries) {
+    document.getElementById("modal-item-name").innerText = item.name;
+    const container = document.getElementById("modal-options-container");
+    container.innerHTML = "";
+
+    let html = "";
+    
+    if (isChicken) {
+      html += `
+        <label style="font-weight:bold; display:block; margin-bottom:6px;">✂️ 是否要切：</label>
+        <div class="radio-group" style="margin-bottom:12px;">
+          <input type="radio" name="m-cut" id="mc1" value="要切" checked><label for="mc1" class="radio-label">要切</label>
+          <input type="radio" name="m-cut" id="mc2" value="不切"><label for="mc2" class="radio-label">不切</label>
+        </div>
+      `;
+    }
+
+    if (isChicken || isTriangleBone) {
+      html += `
+        <label style="font-weight:bold; display:block; margin-bottom:6px;">🍗 裹粉選項：</label>
+        <div class="radio-group" style="margin-bottom:12px;">
+          <input type="radio" name="m-flour" id="mf1" value="正常" checked><label for="mf1" class="radio-label">正常</label>
+          <input type="radio" name="m-flour" id="mf2" value="不裹粉"><label for="mf2" class="radio-label">不裹粉</label>
+        </div>
+      `;
+    }
+
+    html += `
+      <label style="font-weight:bold; display:block; margin-bottom:6px;">🌶️ 指定調味：</label>
+      <div class="radio-group">
+        <input type="radio" name="m-spice" id="ms1" value="隨整包" checked><label for="ms1" class="radio-label">隨整包</label>
+        <input type="radio" name="m-spice" id="ms2" value="胡椒"><label for="ms2" class="radio-label">胡椒</label>
+        <input type="radio" name="m-spice" id="ms3" value="都不加"><label for="ms3" class="radio-label">都不加</label>
+         <input type="radio" name="m-spice" id="ms4" value="微辣"><label for="ms4" class="radio-label">微辣</label>
+        <input type="radio" name="m-spice" id="ms5" value="小辣"><label for="ms5" class="radio-label">小辣</label>
+        <input type="radio" name="m-spice" id="ms6" value="中辣"><label for="ms6" class="radio-label">中辣</label>
+        <input type="radio" name="m-spice" id="ms7" value="大辣"><label for="ms7" class="radio-label">大辣</label>
+        <input type="radio" name="m-spice" id="ms8" value="梅粉"><label for="ms8" class="radio-label">梅粉</label>
+      </div>
+    `;
+
+    container.innerHTML = html;
+    document.getElementById("custom-modal").style.display = "flex";
+  }
+
+  function closeModal() {
+    document.getElementById("custom-modal").style.display = "none";
+    tempSelectedItem = null;
+  }
+
+  function confirmCustomItem() {
+    if (!tempSelectedItem) return;
+
+    let noteArr = [];
+    const cutEl = document.querySelector('input[name="m-cut"]:checked');
+    const flourEl = document.querySelector('input[name="m-flour"]:checked');
+    const spiceEl = document.querySelector('input[name="m-spice"]:checked');
+
+    if (cutEl) noteArr.push(cutEl.value);
+    if (flourEl && flourEl.value === "不裹粉") noteArr.push(flourEl.value);
+    if (spiceEl && spiceEl.value !== "隨整包") noteArr.push(spiceEl.value);
+
+    const customNote = noteArr.length > 0 ? `(${noteArr.join('/')})` : "";
+    
+    addToCart(tempSelectedItem.name, tempSelectedItem.price, customNote);
+    closeModal();
+  }
+
+  function addToCart(name, price, customNote) {
+    const fullName = name + customNote;
+    const existing = cart.find(c => c.fullName === fullName);
+    
+    if (existing) {
+      existing.qty += 1;
+    } else {
+      cart.push({ name: name, price: price, customNote: customNote, fullName: fullName, qty: 1 });
+    }
+    
+    updateCartUI();
+  }
+
+  function increaseCartItem(index) {
+    cart[index].qty += 1;
+    updateCartUI();
+  }
+
+  function decreaseCartItem(index) {
+    if (cart[index].qty > 1) {
+      cart[index].qty -= 1;
+    } else {
+      cart.splice(index, 1);
+    }
+    updateCartUI();
+  }
+
+  function removeCartItem(index) {
+    cart.splice(index, 1);
+    updateCartUI();
+  }
+
+  function clearCart() {
+    if (confirm("確定要清空購物車嗎？")) {
+      cart = [];
+      updateCartUI();
+    }
+  }
+
+  function updateCartUI() {
+    let total = 0;
+    const cartBox = document.getElementById("cart-summary-box");
+    const cartList = document.getElementById("cart-items-list");
+    cartList.innerHTML = "";
+
+    if (cart.length > 0) {
+      cartBox.style.display = "block";
+      cart.forEach((item, index) => {
+        const itemSubtotal = item.price * item.qty;
+        total += itemSubtotal;
+        
+        const row = document.createElement("div");
+        row.className = "cart-item-row";
+        row.innerHTML = `
+          <div>
+            <div style="font-weight:bold; font-size:18px;">${index + 1}. ${item.fullName}</div>
+            <div class="cart-item-detail">$${item.price} × ${item.qty} = $${itemSubtotal}</div>
+          </div>
+          <div class="cart-controls">
+            <button class="cart-btn-qty" onclick="decreaseCartItem(${index})">-</button>
+            <span style="font-weight:bold; min-width:24px; text-align:center; font-size:18px;">${item.qty}</span>
+            <button class="cart-btn-qty" onclick="increaseCartItem(${index})">+</button>
+            <button class="cart-btn-del" onclick="removeCartItem(${index})">🗑️</button>
+          </div>
+        `;
+        cartList.appendChild(row);
+      });
+    } else {
+      cartBox.style.display = "none";
+    }
+
+    document.getElementById("total-val").innerText = total;
+    renderMenuCards();
+  }
+
+  function updateStatusUI(isOpen, ann) {
+    const banner = document.getElementById("announcement-banner");
+    const submitBtn = document.getElementById("submit-btn");
+
+    if (ann && ann.type !== 'none') {
+      banner.style.display = "block";
+      banner.innerText = `📢 店休公告：${ann.message || ''}`;
+    } else if (!isOpen) {
+      banner.style.display = "block";
+      banner.innerText = "🛑 本店目前非營業時間（營業時間為 週一~週六 15:00-23:00，週日固定公休。跨年夜延長至12點，如果闆娘累了就會提早關閉）";
+    } else {
+      banner.style.display = "none";
+    }
+
+    if (!isOpen) {
+      submitBtn.disabled = true;
+      submitBtn.innerText = "打烊中 / 暫不接單";
+      submitBtn.style.backgroundColor = "#dc3545";
+    } else {
+      submitBtn.disabled = false;
+      submitBtn.innerText = "確認送出訂單";
+      submitBtn.style.backgroundColor = "#28a745";
+    }
+  }
+
+  function buildLineOrderMessage(orderId, name, spice, remark, itemsDetail, totalVal) {
+    let msg = `🍗【阿力香雞排 崑山店】點餐確認\n`;
+    msg += `━━━━━━━━━━━━━━\n`;
+    if (orderId) msg += `🎫 取單號碼：${orderId}\n`;
+    msg += `👤 訂購人：${name}\n`;
+    msg += `🌶️ 整包調味：${spice}\n`;
+    if (remark) msg += `📝 備註：${remark}\n`;
+    msg += `━━━━━━━━━━━━━━\n`;
+    msg += `📋 餐點明細：\n${itemsDetail}\n`;
+    msg += `━━━━━━━━━━━━━━\n`;
+    msg += `💰 總金額：$${totalVal}`;
+    msg += `\n━━━━━━━━━━━━━━\n`;
+    msg += `⚠️餐點皆為現點現炸，請於至少15分鐘後，憑「取單號碼」至現場取餐，感謝您的光臨！`;
+    return msg;
+  }
+
+  async function submitOrder() {
+    const name = document.getElementById("cust-name").value.trim();
+    const phone = document.getElementById("cust-phone").value.trim();
+    const remark = document.getElementById("cust-remark").value.trim();
+    const totalVal = parseInt(document.getElementById("total-val").innerText);
+
+    if (cart.length === 0 || totalVal === 0) {
+      alert("⚠️ 請先選擇點餐項目！");
+      return;
+    }
+    if (!name) {
+      alert("⚠️ 請輸入訂購人姓名！");
+      return;
+    }
+    if (!phone) {
+      alert("⚠️ 請輸入聯絡電話！");
+      return;
+    }
+
+    const itemsDetail = cart.map((c, idx) => `${idx + 1}. ${c.fullName} x${c.qty}`).join("\n");
+    const spice = document.querySelector('input[name="spice"]:checked').value;
+
+    const payload = {
+      action: "createOrder",
+      name: name,
+      phone: phone,
+      spice: spice,
+      preference: "已依餐點標註",
+      itemsDetail: itemsDetail,
+      totalPrice: totalVal,
+      remark: remark,
+      userId: lineUserId
+    };
+
+    const submitBtn = document.getElementById("submit-btn");
+    submitBtn.disabled = true;
+    submitBtn.innerText = "訂單傳送中...";
+
+    try {
+      const response = await fetch(GAS_URL, {
+        method: "POST",
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+
+      const result = await response.json();
+
+      if (result.status === "success") {
+        const orderId = result.orderId || "";
+        const lineMsg = buildLineOrderMessage(orderId, name, spice, remark, itemsDetail, totalVal);
+
+        cart = [];
+        updateCartUI();
+        document.getElementById("cust-remark").value = "";
+
+        if (typeof liff !== "undefined" && liff.isInClient() && liff.isLoggedIn()) {
+          try {
+            await liff.sendMessages([
+              {
+                type: "text",
+                text: lineMsg
+              }
+            ]);
+            alert(`🎉 訂單成功送出！\n取單號碼：${orderId}\n餐點明細已傳送至您的 LINE 聊天室！`);
             liff.closeWindow();
             return;
           } catch (liffErr) {
